@@ -404,7 +404,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     function handleFile(file) {
-        if (!file.name.endsWith('.csv')) {
+        console.log('Procesando archivo:', file.name);
+        if (!file.name.endsWith('.csv') && !file.name.endsWith('.txt')) {
             alert('Por favor selecciona un archivo CSV válido.');
             return;
         }
@@ -413,67 +414,79 @@ document.addEventListener('DOMContentLoaded', () => {
             header: true,
             dynamicTyping: true,
             skipEmptyLines: true,
+            delimiter: "", // Auto-detect delimiter
             complete: function(results) {
+                console.log('Resultados de PapaParse:', results);
+                if (results.errors && results.errors.length > 0) {
+                    console.warn('Errores en PapaParse:', results.errors);
+                }
                 processData(results.data);
             },
             error: function(err) {
                 console.error('Error al procesar el archivo:', err);
-                alert('Error al leer el archivo CSV.');
+                alert('Error al leer el archivo CSV: ' + err);
             }
         });
     }
 
     function processData(data) {
-        if (!data || data.length === 0) {
-            alert('El archivo está vacío.');
-            return;
-        }
+        try {
+            if (!data || data.length === 0) {
+                alert('El archivo está vacío.');
+                return;
+            }
 
-        const headers = Object.keys(data[0]);
-        const mapping = detectColumns(headers);
+            const headers = Object.keys(data[0]);
+            console.log('Columnas detectadas:', headers);
+            const mapping = detectColumns(headers);
+            console.log('Mapeo de columnas:', mapping);
 
-        if (!mapping.campaign) {
-            alert('No se pudo encontrar la columna de "Nombre de la campaña". Asegúrate de que el CSV sea una exportación de Meta Ads.');
-            return;
-        }
+            if (!mapping.campaign) {
+                alert('No se pudo encontrar la columna de "Nombre de la campaña". \n\nColumnas encontradas: ' + headers.join(', ') + '\n\nPor favor asegúrate de que el archivo es un CSV de Meta Ads.');
+                return;
+            }
 
-        // Aggregate Data
-        let totalSpend = 0;
-        let totalImpressions = 0;
-        let totalClicks = 0;
-        let totalReach = 0;
-        let totalResults = 0;
-        const campaigns = [];
+            // Aggregate Data
+            let totalSpend = 0;
+            let totalImpressions = 0;
+            let totalClicks = 0;
+            let totalReach = 0;
+            let totalResults = 0;
+            const campaigns = [];
 
-        data.forEach(row => {
-            const spend = parseCurrency(row[mapping.spend]);
-            const impressions = parseInt(row[mapping.impressions]) || 0;
-            const clicks = parseInt(row[mapping.clicks]) || 0;
-            const reach = parseInt(row[mapping.reach]) || 0;
-            const results = parseInt(row[mapping.results]) || 0;
-            const name = row[mapping.campaign];
+            data.forEach(row => {
+                const spend = parseCurrency(row[mapping.spend]);
+                const impressions = parseInt(row[mapping.impressions]) || 0;
+                const clicks = parseInt(row[mapping.clicks]) || 0;
+                const reach = parseInt(row[mapping.reach]) || 0;
+                const results = parseInt(row[mapping.results]) || 0;
+                const name = row[mapping.campaign];
 
-            if (!name) return;
+                if (!name) return;
 
-            totalSpend += spend;
-            totalImpressions += impressions;
-            totalClicks += clicks;
-            totalReach += reach;
-            totalResults += results;
+                totalSpend += spend;
+                totalImpressions += impressions;
+                totalClicks += clicks;
+                totalReach += reach;
+                totalResults += results;
 
-            campaigns.push({
-                name,
-                spend,
-                impressions,
-                clicks,
-                reach,
-                results,
-                ctr: impressions > 0 ? (clicks / impressions) * 100 : 0,
-                cpc: clicks > 0 ? spend / clicks : 0
+                campaigns.push({
+                    name,
+                    spend,
+                    impressions,
+                    clicks,
+                    reach,
+                    results,
+                    ctr: impressions > 0 ? (clicks / impressions) * 100 : 0,
+                    cpc: clicks > 0 ? spend / clicks : 0
+                });
             });
-        });
 
-        updateDashboard(totalSpend, totalImpressions, totalClicks, totalReach, totalResults, campaigns);
+            updateDashboard(totalSpend, totalImpressions, totalClicks, totalReach, totalResults, campaigns);
+        } catch (e) {
+            console.error('Error en processData:', e);
+            alert('Ocurrió un error al procesar los datos: ' + e.message);
+        }
     }
 
     function detectColumns(headers) {
