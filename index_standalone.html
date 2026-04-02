@@ -484,7 +484,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             });
 
-            updateDashboard(totalSpend, totalImpressions, totalClicks, totalReach, totalResults, campaigns);
+            updateDashboard(totalSpend, totalImpressions, totalClicks, totalReach, totalResults, campaigns, mapping);
         } catch (e) {
             console.error('Error en processData:', e);
             alert('Ocurrió un error al procesar los datos: ' + e.message);
@@ -492,20 +492,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function detectColumns(headers) {
+        // Priority: More specific names first, then generic ones with boundaries
         const patterns = {
-            campaign: [/campaña/i, /campaign/i, /nombre/i],
-            spend: [/importe gastado/i, /amount spent/i, /gasto/i, /spend/i],
-            impressions: [/impresiones/i, /impressions/i],
-            clicks: [/visitas a la página de destino/i, /landing page views/i, /clics en el enlace/i, /link clicks/i, /clics/i, /clicks/i],
-            reach: [/alcance/i, /reach/i],
-            results: [/resultados/i, /results/i],
+            campaign: [/nombre de la campaña/i, /campaña/i, /nombre/i],
+            spend: [/importe gastado/i, /amount spent/i, /^gasto$/i, /^spend$/i],
+            impressions: [/^impresiones$/i, /impressions/i],
+            clicks: [/visitas a la página de destino/i, /landing page views/i, /clics en el enlace/i, /link clicks/i, /^clics$/i, /^clicks$/i],
+            reach: [/^alcance$/i, /reach/i],
+            results: [/^resultados$/i, /results/i],
             ctr: [/ctr/i, /porcentaje de clics/i],
             cpc: [/cpc/i, /coste por clic/i]
         };
 
         const mapping = {};
         for (const [key, regexes] of Object.entries(patterns)) {
-            mapping[key] = headers.find(h => regexes.some(r => r.test(h)));
+            // Find the best match by trying regexes in order for each category
+            for (const regex of regexes) {
+                const found = headers.find(h => regex.test(h));
+                if (found) {
+                    mapping[key] = found;
+                    break; 
+                }
+            }
         }
         return mapping;
     }
@@ -526,8 +534,12 @@ document.addEventListener('DOMContentLoaded', () => {
         return parseFloat(s) || 0;
     }
 
-    function updateDashboard(spend, impressions, clicks, reach, results, campaigns) {
-        const formatter = new Intl.NumberFormat('es-ES', { style: 'decimal', minimumFractionDigits: 2 });
+    function updateDashboard(spend, impressions, clicks, reach, results, campaigns, mapping) {
+        const formatter = new Intl.NumberFormat('es-ES', { 
+            style: 'decimal', 
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2 
+        });
         
         document.getElementById('total-spend').textContent = '$' + formatter.format(spend);
         document.getElementById('total-impressions').textContent = impressions.toLocaleString();
@@ -557,6 +569,9 @@ document.addEventListener('DOMContentLoaded', () => {
             `;
             tbody.appendChild(tr);
         });
+
+        // Debug mapping info for the user
+        console.log('Final mapping used:', mapping);
 
         uploadSection.classList.add('hidden');
         dashboardContent.classList.remove('hidden');
