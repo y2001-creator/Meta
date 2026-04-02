@@ -422,9 +422,6 @@ document.addEventListener('DOMContentLoaded', () => {
             delimiter: "", // Auto-detect delimiter
             complete: function(results) {
                 console.log('Resultados de PapaParse:', results);
-                if (results.errors && results.errors.length > 0) {
-                    console.warn('Errores en PapaParse:', results.errors);
-                }
                 processData(results.data);
             },
             error: function(err) {
@@ -447,7 +444,7 @@ document.addEventListener('DOMContentLoaded', () => {
             console.log('Mapeo de columnas:', mapping);
 
             if (!mapping.campaign) {
-                alert('No se pudo encontrar la columna de "Nombre de la campaña". \n\nColumnas encontradas: ' + headers.join(', ') + '\n\nPor favor asegúrate de que el archivo es un CSV de Meta Ads.');
+                alert('No se pudo encontrar la columna de "Nombre de la campaña". \n\nColumnas encontradas: ' + headers.join(', '));
                 return;
             }
 
@@ -499,7 +496,7 @@ document.addEventListener('DOMContentLoaded', () => {
             campaign: [/campaña/i, /campaign/i, /nombre/i],
             spend: [/importe gastado/i, /amount spent/i, /gasto/i, /spend/i],
             impressions: [/impresiones/i, /impressions/i],
-            clicks: [/clics en el enlace/i, /link clicks/i, /clics/i, /clicks/i],
+            clicks: [/visitas a la página de destino/i, /landing page views/i, /clics en el enlace/i, /link clicks/i, /clics/i, /clicks/i],
             reach: [/alcance/i, /reach/i],
             results: [/resultados/i, /results/i],
             ctr: [/ctr/i, /porcentaje de clics/i],
@@ -516,31 +513,23 @@ document.addEventListener('DOMContentLoaded', () => {
     function parseCurrency(val) {
         if (typeof val === 'number') return val;
         if (!val) return 0;
-        
-        // Remove currency symbols and spaces
         let s = val.toString().replace(/[^\d.,]/g, '').trim();
-        
-        // Handle Spanish format: 1.250,50 -> 1250.50
-        // Detect if comma is decimal separator
         if (s.includes(',') && s.includes('.')) {
             if (s.indexOf(',') > s.indexOf('.')) {
-                // Comma is decimal, dot is thousand
                 s = s.replace(/\./g, '').replace(',', '.');
             } else {
-                // Dot is decimal, comma is thousand
                 s = s.replace(/,/g, '');
             }
         } else if (s.includes(',')) {
-            // Only comma: usually decimal
             s = s.replace(',', '.');
         }
-        
         return parseFloat(s) || 0;
     }
 
     function updateDashboard(spend, impressions, clicks, reach, results, campaigns) {
-        // Update Metrics
-        document.getElementById('total-spend').textContent = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD' }).format(spend);
+        const formatter = new Intl.NumberFormat('es-ES', { style: 'decimal', minimumFractionDigits: 2 });
+        
+        document.getElementById('total-spend').textContent = '$' + formatter.format(spend);
         document.getElementById('total-impressions').textContent = impressions.toLocaleString();
         document.getElementById('total-clicks').textContent = clicks.toLocaleString();
         document.getElementById('total-reach').textContent = reach.toLocaleString();
@@ -550,36 +539,31 @@ document.addEventListener('DOMContentLoaded', () => {
         const avgCpc = clicks > 0 ? spend / clicks : 0;
 
         document.getElementById('avg-ctr').textContent = avgCtr.toFixed(2) + '%';
-        document.getElementById('avg-cpc').textContent = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD' }).format(avgCpc);
+        document.getElementById('avg-cpc').textContent = '$' + formatter.format(avgCpc);
 
-        // Update Charts
         updateChart(campaigns);
 
-        // Update Table
         const tbody = document.querySelector('#campaign-table tbody');
         tbody.innerHTML = '';
         campaigns.sort((a, b) => b.spend - a.spend).slice(0, 10).forEach(c => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td>${c.name}</td>
-                <td>${new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD' }).format(c.spend)}</td>
+                <td>$${formatter.format(c.spend)}</td>
                 <td>${c.impressions.toLocaleString()}</td>
                 <td>${c.clicks.toLocaleString()}</td>
                 <td>${c.ctr.toFixed(2)}%</td>
-                <td>${new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD' }).format(c.cpc)}</td>
+                <td>$${formatter.format(c.cpc)}</td>
             `;
             tbody.appendChild(tr);
         });
 
-        // Show Dashboard
         uploadSection.classList.add('hidden');
         dashboardContent.classList.remove('hidden');
     }
 
     function updateChart(campaigns) {
         const ctx = document.getElementById('performance-chart').getContext('2d');
-        
-        // Limit to top 7 campaigns for readability
         const topCampaigns = [...campaigns].sort((a, b) => b.spend - a.spend).slice(0, 7);
 
         if (performanceChart) performanceChart.destroy();
@@ -642,5 +626,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
     </script>
+</body>
+</html>
 </body>
 </html>
