@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meta Ads Performance Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+:root {
+    --primary: #5271ff;
+    --primary-glow: rgba(82, 113, 255, 0.4);
+    --secondary: #ff5271;
+    --background: #0f172a;
+    --card-bg: rgba(30, 41, 59, 0.7);
+    --text: #f8fafc;
+    --text-dim: #94a3b8;
+    --border: rgba(255, 255, 255, 0.1);
+    --glass: rgba(255, 255, 255, 0.05);
+    --positive: #22c55e;
+    --negative: #ef4444;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Inter', sans-serif;
+}
+
+body {
+    background-color: var(--background);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    line-height: 1.6;
+}
+
+/* Background Animations */
+.background-blobs {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    filter: blur(80px);
+}
+
+.blob {
+    position: absolute;
+    border-radius: 50%;
+    opacity: 0.5;
+    animation: move 20s infinite alternate linear;
+}
+
+.blob-1 {
+    width: 400px;
+    height: 400px;
+    background: var(--primary);
+    top: -100px;
+    right: -100px;
+}
+
+.blob-2 {
+    width: 350px;
+    height: 350px;
+    background: var(--secondary);
+    bottom: -100px;
+    left: -100px;
+    animation-delay: -5s;
+}
+
+.blob-3 {
+    width: 300px;
+    height: 300px;
+    background: #7c3aed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    animation-delay: -10s;
+}
+
+@keyframes move {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(50px, 100px) scale(1.1); }
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 20px;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 60px;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 1.5rem;
+}
+
+h1 {
+    font-size: 3rem;
+    font-weight: 800;
+    margin-bottom: 12px;
+    background: linear-gradient(to right, #fff, var(--text-dim));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+p {
+    color: var(--text-dim);
+    font-size: 1.1rem;
+}
+
+.card {
+    background: var(--card-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.fade-in {
+    opacity: 0;
+    transform: translateY(20px);
+    animation: fadeIn 0.6s forwards ease-out;
+}
+
+@keyframes fadeIn {
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Upload Section */
+.drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 20px;
+    padding: 60px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.drop-zone:hover, .drop-zone.drag-over {
+    background: var(--glass);
+    border-color: var(--primary);
+    box-shadow: 0 0 20px var(--primary-glow);
+}
+
+.drop-zone svg {
+    margin-bottom: 20px;
+    color: var(--primary);
+}
+
+.drop-zone h3 {
+    margin-bottom: 10px;
+    font-size: 1.5rem;
+}
+
+/* Dashboard Content */
+.hidden {
+    display: none;
+}
+
+.metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-bottom: 40px;
+}
+
+.metric-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.metric-card .label {
+    font-size: 0.9rem;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+}
+
+.metric-card h2 {
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+.trend {
+    font-size: 0.8rem;
+    margin-top: 10px;
+}
+
+.trend.positive { color: var(--positive); }
+.trend.negative { color: var(--negative); }
+
+.charts-row {
+    margin-bottom: 40px;
+}
+
+.chart-container h3, .table-container h3 {
+    margin-bottom: 24px;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.chart-container {
+    height: 450px;
+}
+
+/* Table */
+.overflow-x {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td {
+    padding: 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--text-dim);
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+tr:hover {
+    background: var(--glass);
+}
+
+.secondary-btn {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    padding: 12px 24px;
+    border-radius: 12px;
+    cursor: pointer;
+    margin-top: 20px;
+    width: 100%;
+    transition: all 0.3s ease;
+}
+
+.secondary-btn:hover {
+    background: var(--glass);
+    color: var(--text);
+    border-color: var(--text-dim);
+}
+
+@media (max-width: 768px) {
+    h1 { font-size: 2.2rem; }
+    .container { padding: 20px 10px; }
+}
+    </style>
+</head>
+<body>
+    <div class="background-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <main class="container">
+        <header>
+            <div class="logo">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                <span>AdsReport</span>
+            </div>
+            <h1>Meta Ads Dashboard</h1>
+            <p>Visualiza el rendimiento de tus campañas de forma profesional.</p>
+        </header>
+
+        <section id="upload-section" class="card fade-in">
+            <div class="drop-zone" id="drop-zone">
+                <div class="drop-zone-content">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"></path></svg>
+                    <h3>Arrastra tu CSV de Meta Ads aquí</h3>
+                    <p>O haz clic para seleccionar el archivo</p>
+                    <input type="file" id="file-input" accept=".csv" hidden>
+                </div>
+            </div>
+        </section>
+
+        <section id="dashboard-content" class="hidden">
+            <div class="metrics-grid">
+                <div class="metric-card card fade-in" style="animation-delay: 0.1s">
+                    <span class="label">Inversión Total</span>
+                    <h2 id="total-spend">$0.00</h2>
+                </div>
+                <div class="metric-card card fade-in" style="animation-delay: 0.2s">
+                    <span class="label">Resultados</span>
+                    <h2 id="total-results">0</h2>
+                </div>
+                <div class="metric-card card fade-in" style="animation-delay: 0.3s">
+                    <span class="label">Alcance</span>
+                    <h2 id="total-reach">0</h2>
+                </div>
+                <div class="metric-card card fade-in" style="animation-delay: 0.4s">
+                    <span class="label">Impresiones</span>
+                    <h2 id="total-impressions">0</h2>
+                </div>
+                <div class="metric-card card fade-in" style="animation-delay: 0.5s">
+                    <span class="label">Clics (Enlace)</span>
+                    <h2 id="total-clicks">0</h2>
+                </div>
+                <div class="metric-card card fade-in" style="animation-delay: 0.6s">
+                    <span class="label">CTR Promedio</span>
+                    <h2 id="avg-ctr">0%</h2>
+                </div>
+            </div>
+
+            <div class="charts-row">
+                <div class="chart-container card fade-in" style="animation-delay: 0.6s">
+                    <h3>Rendimiento por Campaña</h3>
+                    <canvas id="performance-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="table-container card fade-in" style="animation-delay: 0.7s">
+                <h3>Detalle de Campañas</h3>
+                <div class="overflow-x">
+                    <table id="campaign-table">
+                        <thead>
+                            <tr>
+                                <th>Campaña</th>
+                                <th>Gasto</th>
+                                <th>Impresiones</th>
+                                <th>Clics</th>
+                                <th>CTR</th>
+                                <th>CPC</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Data will be inserted here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <button id="reset-btn" class="secondary-btn">Cargar otro archivo</button>
+        </section>
+    </main>
+
+    <script>
+document.addEventListener('DOMContentLoaded', () => {
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const uploadSection = document.getElementById('upload-section');
+    const dashboardContent = document.getElementById('dashboard-content');
+    const resetBtn = document.getElementById('reset-btn');
+
+    let performanceChart = null;
+
+    // Event Listeners
+    dropZone.addEventListener('click', () => fileInput.click());
+    
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length) handleFile(e.target.files[0]);
+    });
+
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+    });
+
+    ['dragleave', 'dragend'].forEach(type => {
+        dropZone.addEventListener(type, () => dropZone.classList.remove('drag-over'));
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+
+    resetBtn.addEventListener('click', () => {
+        dashboardContent.classList.add('hidden');
+        uploadSection.classList.remove('hidden');
+        fileInput.value = '';
+    });
+
+    function handleFile(file) {
+        if (!file.name.endsWith('.csv')) {
+            alert('Por favor selecciona un archivo CSV válido.');
+            return;
+        }
+
+        Papa.parse(file, {
+            header: true,
+            dynamicTyping: true,
+            skipEmptyLines: true,
+            complete: function(results) {
+                processData(results.data);
+            },
+            error: function(err) {
+                console.error('Error al procesar el archivo:', err);
+                alert('Error al leer el archivo CSV.');
+            }
+        });
+    }
+
+    function processData(data) {
+        if (!data || data.length === 0) {
+            alert('El archivo está vacío.');
+            return;
+        }
+
+        const headers = Object.keys(data[0]);
+        const mapping = detectColumns(headers);
+
+        if (!mapping.campaign) {
+            alert('No se pudo encontrar la columna de "Nombre de la campaña". Asegúrate de que el CSV sea una exportación de Meta Ads.');
+            return;
+        }
+
+        // Aggregate Data
+        let totalSpend = 0;
+        let totalImpressions = 0;
+        let totalClicks = 0;
+        let totalReach = 0;
+        let totalResults = 0;
+        const campaigns = [];
+
+        data.forEach(row => {
+            const spend = parseCurrency(row[mapping.spend]);
+            const impressions = parseInt(row[mapping.impressions]) || 0;
+            const clicks = parseInt(row[mapping.clicks]) || 0;
+            const reach = parseInt(row[mapping.reach]) || 0;
+            const results = parseInt(row[mapping.results]) || 0;
+            const name = row[mapping.campaign];
+
+            if (!name) return;
+
+            totalSpend += spend;
+            totalImpressions += impressions;
+            totalClicks += clicks;
+            totalReach += reach;
+            totalResults += results;
+
+            campaigns.push({
+                name,
+                spend,
+                impressions,
+                clicks,
+                reach,
+                results,
+                ctr: impressions > 0 ? (clicks / impressions) * 100 : 0,
+                cpc: clicks > 0 ? spend / clicks : 0
+            });
+        });
+
+        updateDashboard(totalSpend, totalImpressions, totalClicks, totalReach, totalResults, campaigns);
+    }
+
+    function detectColumns(headers) {
+        const patterns = {
+            campaign: [/campaña/i, /campaign/i, /nombre/i],
+            spend: [/importe gastado/i, /amount spent/i, /gasto/i, /spend/i],
+            impressions: [/impresiones/i, /impressions/i],
+            clicks: [/clics en el enlace/i, /link clicks/i, /clics/i, /clicks/i],
+            reach: [/alcance/i, /reach/i],
+            results: [/resultados/i, /results/i],
+            ctr: [/ctr/i, /porcentaje de clics/i],
+            cpc: [/cpc/i, /coste por clic/i]
+        };
+
+        const mapping = {};
+        for (const [key, regexes] of Object.entries(patterns)) {
+            mapping[key] = headers.find(h => regexes.some(r => r.test(h)));
+        }
+        return mapping;
+    }
+
+    function parseCurrency(val) {
+        if (typeof val === 'number') return val;
+        if (!val) return 0;
+        
+        // Remove currency symbols and spaces
+        let s = val.toString().replace(/[^\d.,]/g, '').trim();
+        
+        // Handle Spanish format: 1.250,50 -> 1250.50
+        // Detect if comma is decimal separator
+        if (s.includes(',') && s.includes('.')) {
+            if (s.indexOf(',') > s.indexOf('.')) {
+                // Comma is decimal, dot is thousand
+                s = s.replace(/\./g, '').replace(',', '.');
+            } else {
+                // Dot is decimal, comma is thousand
+                s = s.replace(/,/g, '');
+            }
+        } else if (s.includes(',')) {
+            // Only comma: usually decimal
+            s = s.replace(',', '.');
+        }
+        
+        return parseFloat(s) || 0;
+    }
+
+    function updateDashboard(spend, impressions, clicks, reach, results, campaigns) {
+        // Update Metrics
+        document.getElementById('total-spend').textContent = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD' }).format(spend);
+        document.getElementById('total-impressions').textContent = impressions.toLocaleString();
+        document.getElementById('total-clicks').textContent = clicks.toLocaleString();
+        document.getElementById('total-reach').textContent = reach.toLocaleString();
+        document.getElementById('total-results').textContent = results.toLocaleString();
+        
+        const avgCtr = impressions > 0 ? (clicks / impressions) * 100 : 0;
+        const avgCpc = clicks > 0 ? spend / clicks : 0;
+
+        document.getElementById('avg-ctr').textContent = avgCtr.toFixed(2) + '%';
+        document.getElementById('avg-cpc').textContent = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD' }).format(avgCpc);
+
+        // Update Charts
+        updateChart(campaigns);
+
+        // Update Table
+        const tbody = document.querySelector('#campaign-table tbody');
+        tbody.innerHTML = '';
+        campaigns.sort((a, b) => b.spend - a.spend).slice(0, 10).forEach(c => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${c.name}</td>
+                <td>${new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD' }).format(c.spend)}</td>
+                <td>${c.impressions.toLocaleString()}</td>
+                <td>${c.clicks.toLocaleString()}</td>
+                <td>${c.ctr.toFixed(2)}%</td>
+                <td>${new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'USD' }).format(c.cpc)}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        // Show Dashboard
+        uploadSection.classList.add('hidden');
+        dashboardContent.classList.remove('hidden');
+    }
+
+    function updateChart(campaigns) {
+        const ctx = document.getElementById('performance-chart').getContext('2d');
+        
+        // Limit to top 7 campaigns for readability
+        const topCampaigns = [...campaigns].sort((a, b) => b.spend - a.spend).slice(0, 7);
+
+        if (performanceChart) performanceChart.destroy();
+
+        performanceChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: topCampaigns.map(c => c.name.length > 20 ? c.name.substring(0, 20) + '...' : c.name),
+                datasets: [
+                    {
+                        label: 'Inversión ($)',
+                        data: topCampaigns.map(c => c.spend),
+                        backgroundColor: '#5271ff',
+                        borderRadius: 8,
+                        yAxisID: 'y'
+                    },
+                    {
+                        label: 'Clics',
+                        data: topCampaigns.map(c => c.clicks),
+                        type: 'line',
+                        borderColor: '#ff5271',
+                        borderWidth: 3,
+                        pointBackgroundColor: '#ff5271',
+                        yAxisID: 'y1',
+                        tension: 0.4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { color: '#94a3b8', font: { family: 'Inter' } }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#94a3b8' }
+                    },
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        position: 'left',
+                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                        ticks: { color: '#94a3b8' }
+                    },
+                    y1: {
+                        type: 'linear',
+                        display: true,
+                        position: 'right',
+                        grid: { drawOnChartArea: false },
+                        ticks: { color: '#94a3b8' }
+                    }
+                }
+            }
+        });
+    }
+});
+    </script>
+</body>
+</html>
